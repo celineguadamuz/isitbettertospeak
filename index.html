@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Is It</title>
+
+  <script src="p5.min.js"></script>
+
+  <style>
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #ede5e0;
+    }
+
+    canvas {
+      display: block;
+    }
+
+  </style>
+</head>
+
+<body>
+
+<script>
+
+let img;
+
+let cols = 3;
+let rows = 2;
+
+let pieces = [];
+
+let pieceW;
+let pieceH;
+
+let solvedAt = -1;
+
+function preload() {
+
+  img = loadImage("isit.png");
+}
+
+function setup() {
+
+  createCanvas(windowWidth, windowHeight);
+
+  pieceW = width / cols;
+  pieceH = height / rows;
+
+  createPuzzle();
+}
+
+function draw() {
+
+  background(0);
+
+  drawPuzzle();
+
+  if (solved()) {
+
+    // record the exact moment it was first solved
+    if (solvedAt < 0) {
+      solvedAt = millis();
+    }
+
+    // redirect exactly 1 second after solving
+    if (millis() - solvedAt >= 5) {
+      window.location.href = "betterto.html";
+    }
+
+  } else {
+
+    solvedAt = -1;
+  }
+}
+
+function createPuzzle() {
+
+  pieces = [];
+
+  for (let y = 0; y < rows; y++) {
+
+    for (let x = 0; x < cols; x++) {
+
+      pieces.push({
+
+        imgX: x,
+        imgY: y,
+
+        // never start at 0 (correct) — picks 90, 180, or 270
+        rotation: (floor(random(3)) + 1) * 90,
+
+        locked: false
+      });
+    }
+  }
+}
+
+function drawPuzzle() {
+
+  for (let i = 0; i < pieces.length; i++) {
+
+    let p = pieces[i];
+
+    let dx = (i % cols) * pieceW;
+    let dy = floor(i / cols) * pieceH;
+
+    let sx = p.imgX * (img.width / cols);
+    let sy = p.imgY * (img.height / rows);
+
+    // clip to this cell's bounds so rotated image never bleeds into neighbours
+    drawingContext.save();
+    drawingContext.beginPath();
+    drawingContext.rect(dx, dy, pieceW, pieceH);
+    drawingContext.clip();
+
+    // fill clipped cell with page background color
+    noStroke();
+    fill('#ede5e0');
+    rect(dx, dy, pieceW, pieceH);
+
+    push();
+
+    translate(dx + pieceW / 2, dy + pieceH / 2);
+
+    rotate(radians(p.rotation));
+
+    imageMode(CENTER);
+
+    // when rotated 90° or 270°, swap draw dimensions so the image
+    // covers the cell instead of shrinking to fit inside it
+    let sideways = (p.rotation === 90 || p.rotation === 270);
+    let drawW = sideways ? pieceH : pieceW;
+    let drawH = sideways ? pieceW : pieceH;
+
+    image(
+      img,
+      0,
+      0,
+      drawW,
+      drawH,
+      sx,
+      sy,
+      img.width / cols,
+      img.height / rows
+    );
+
+    pop();
+
+    drawingContext.restore();
+  }
+}
+
+function mousePressed() {
+
+  let col = floor(mouseX / pieceW);
+  let row = floor(mouseY / pieceH);
+
+  let index = row * cols + col;
+
+  let p = pieces[index];
+
+  if (p.locked) {
+    return;
+  }
+
+  p.rotation += 90;
+
+  if (p.rotation >= 360) {
+
+    p.rotation = 0;
+  }
+
+  if (p.rotation === 0) {
+
+    p.locked = true;
+  }
+}
+
+function solved() {
+
+  for (let p of pieces) {
+
+    if (!p.locked) {
+
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function windowResized() {
+
+  resizeCanvas(windowWidth, windowHeight);
+
+  pieceW = width / cols;
+  pieceH = height / rows;
+}
+
+</script>
+
+</body>
+</html>

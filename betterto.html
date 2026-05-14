@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>better to</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html, body {
+        width: 100%;
+        height: 100%;
+        background: #d8d2ce;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+        cursor: none;
+      }
+    </style>
+  </head>
+  <body>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+    <script>
+      const BG         = '#d8d2ce';
+      const ORANGE     = '#231f20';
+      const PHRASE     = 'better to';
+      const FSIZE      = 22;
+      const CELL       = 22;
+      const THRESHOLDS = [0.20, 0.40, 0.60];
+      const SPAWN_RATE = 8;
+      const PILE_DELTA = 0.28;
+      const GRAVITY    = 0.6;
+
+      let state = 'painting';
+      let layer, rainLayer;
+      let pressing  = false;
+      let lastStamp = { x: -999, y: -999 };
+      let coverCols, coverRows, covered;
+      let dotFilled = [false, false, false];
+      let stamps = [];
+      let existingFallers = [];
+      let newFallers = [];
+      let pileY;
+      let fillAlpha = 0;
+
+      function setup() {
+        createCanvas(windowWidth, windowHeight);
+
+        layer = createGraphics(width, height);
+        layer.textFont('Georgia');
+        layer.textSize(FSIZE);
+        layer.textAlign(LEFT, BASELINE);
+        layer.noStroke();
+        layer.fill(ORANGE);
+
+        rainLayer = createGraphics(width, height);
+        rainLayer.textFont('Georgia');
+        rainLayer.textSize(FSIZE);
+        rainLayer.textAlign(LEFT, BASELINE);
+        rainLayer.noStroke();
+        rainLayer.fill(ORANGE);
+
+        coverCols = ceil(width  / CELL);
+        coverRows = ceil(height / CELL);
+        covered   = new Uint8Array(coverCols * coverRows);
+      }
+
+      function markCovered(x, y) {
+        let cx = floor(x / CELL), cy = floor(y / CELL);
+        for (let dx = -1; dx <= 2; dx++)
+          for (let dy = -1; dy <= 1; dy++) {
+            let nx = cx + dx, ny = cy + dy;
+            if (nx >= 0 && ny >= 0 && nx < coverCols && ny < coverRows)
+              covered[ny * coverCols + nx] = 1;
+          }
+      }
+
+      function coveragePct() {
+        let n = 0;
+        for (let i = 0; i < covered.length; i++) if (covered[i]) n++;
+        return n / covered.length;
+      }
+
+      function startRain() {
+        state = 'raining';
+        pileY = height - 2;
+        for (let s of stamps)
+          existingFallers.push({ x: s.x, y: s.y, vy: random(1, 3), landed: false });
+        stamps = [];
+        layer.clear();
+      }
+
+      function drawDots() {
+        let sq = 10, gap = 20;
+        let cy = height - 22, cx = width / 2 - gap;
+        for (let i = 0; i < 3; i++) {
+          fill(dotFilled[i] ? color(60, 55, 50, 180) : color(60, 55, 50, 60));
+          noStroke();
+          rect(cx + i * gap - sq / 2, cy - sq / 2, sq, sq);
+        }
+      }
+
+      function draw() {
+        background(BG);
+
+        if (state === 'painting') {
+          image(layer, 0, 0);
+
+          if (pressing) {
+            let dx = mouseX - lastStamp.x, dy = mouseY - lastStamp.y;
+            if (sqrt(dx * dx + dy * dy) > 18) {
+              layer.text(PHRASE, mouseX, mouseY);
+              stamps.push({ x: mouseX, y: mouseY });
+              markCovered(mouseX, mouseY);
+              lastStamp = { x: mouseX, y: mouseY };
+              let pct = coveragePct();
+              for (let i = 0; i < 3; i++) if (pct >= THRESHOLDS[i]) dotFilled[i] = true;
+              if (pct >= THRESHOLDS[2]) startRain();
+            }
+          }
+
+          fill(ORANGE); noStroke();
+          textFont('Georgia'); textSize(FSIZE); textAlign(LEFT, BASELINE);
+          text(PHRASE, mouseX, mouseY);
+          drawDots();
+
+        } else if (state === 'raining') {
+          image(rainLayer, 0, 0);
+          fill(ORANGE); noStroke();
+          textFont('Georgia'); textSize(FSIZE); textAlign(LEFT, BASELINE);
+
+          for (let f of existingFallers) {
+            if (f.landed) continue;
+            f.vy += GRAVITY;
+            f.y  += f.vy;
+            if (f.y >= pileY) {
+              f.landed = true;
+              rainLayer.text(PHRASE, f.x, pileY);
+              pileY -= PILE_DELTA * 2;
+            } else {
+              text(PHRASE, f.x, f.y);
+            }
+          }
+
+          for (let i = 0; i < SPAWN_RATE; i++) {
+            newFallers.push({
+              x:  random(-20, width + 20),
+              y:  random(-120, -5),
+              vy: random(4, 11)
+            });
+          }
+
+          for (let i = newFallers.length - 1; i >= 0; i--) {
+            let f = newFallers[i];
+            f.y += f.vy;
+            if (f.y >= pileY) {
+              rainLayer.text(PHRASE, f.x, pileY);
+              pileY -= PILE_DELTA;
+              newFallers.splice(i, 1);
+            } else {
+              text(PHRASE, f.x, f.y);
+            }
+          }
+
+          if (pileY <= 0) state = 'filling';
+
+        } else if (state === 'filling') {
+          image(rainLayer, 0, 0);
+          fillAlpha = min(fillAlpha + 4, 255);
+          fill(35, 31, 32, fillAlpha);
+          noStroke();
+          rect(0, 0, width, height);
+
+          if (fillAlpha >= 255) {
+            noLoop();
+            window.location.href = 'speak.html';
+          }
+        }
+      }
+
+      function mousePressed()  { if (state === 'painting') { pressing = true;  lastStamp = { x: mouseX, y: mouseY }; } }
+      function mouseReleased() { pressing = false; }
+      function touchStarted()  { if (state === 'painting') { pressing = true;  lastStamp = { x: mouseX, y: mouseY }; } return false; }
+      function touchEnded()    { pressing = false; return false; }
+    </script>
+  </body>
+</html>

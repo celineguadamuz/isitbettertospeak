@@ -1,0 +1,150 @@
+body {
+  margin: 0;
+  font-family: Helvetica, Arial, sans-serif;
+  background: #e9e6df;
+  color: #111;
+}
+
+/* CENTER EVERYTHING */
+.container {
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+}
+
+/* ABOUT TEXT */
+.about-text {
+  max-width: 500px;
+  font-size: 18px;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+/* BUTTON */
+button {
+  padding: 12px 30px;
+  font-size: 16px;
+  border: none;
+  background: #e9e6df;
+  color: rgb(0, 0, 0);
+  cursor: pointer;
+  letter-spacing: 1px;
+}
+
+button:hover {
+  background: #d62c1a;
+}
+
+/* BIG TYPE */
+.big-text {
+  font-size: 160px;
+  font-weight: 900;
+}
+
+/* FINAL WORD */
+.final-text {
+  font-size: 220px;
+  font-weight: 900;
+  letter-spacing: 10px;
+}
+
+/* FULL PAGE CLICK AREA */
+.full-link {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* DEFAULT (About + is it) */
+body {
+  margin: 0;
+  font-family: Helvetica, Arial, sans-serif;
+}
+
+/* PAGE THEMES */
+
+/* White background / black text */
+.page-light {
+  background: #ffffff;
+  color: #111;
+}
+
+/* Black background / light text */
+.page-dark {
+  background: #111;
+  color: #f5f5f5;
+}
+
+/* Red background / white text */
+.page-red {
+  background: #d62c1a;
+  color: #ffffff;
+}
+
+/* CENTER CONTENT */
+.container {
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+}
+
+/* TEXT STYLES */
+.big-text {
+  font-size: 160px;
+  font-weight: 900;
+}
+
+.final-text {
+  font-size: 220px;
+  font-weight: 900;
+  letter-spacing: 10px;
+}
+
+.about-text {
+  max-width: 500px;
+  font-size: 18px;
+  line-height: 1.6;
+  margin-bottom: 40px;
+}
+
+/* BUTTON */
+button {
+  padding: 12px 30px;
+  font-size: 16px;
+  border: none;
+  cursor: pointer;
+  letter-spacing: 1px;
+}
+
+/* Button adapts to page */
+.page-light button {
+  background: #111;
+  color: white;
+}
+
+.page-dark button {
+  background: #f5f5f5;
+  color: #111;
+}
+
+.page-red button {
+  background: #ffffff;
+  color: #d62c1a;
+}
+
+/* FULL PAGE CLICK */
+.full-link {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}

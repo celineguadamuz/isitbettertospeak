@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SPEAK</title>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #231f20; cursor: none; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script>
+let maskLayer, speakStencil;
+let bgImage;
+let lastX, lastY;
+let layout         = null;
+let stampCounts    = [];
+let letterComplete = [];
+let letterAnims    = [];
+let solvedAt       = -1;
+
+const MIN_DIST     = 40;
+const MARK_SIZE    = 72;
+const BG           = '#231f20';
+const STAMP_NEEDED = 40;
+const ANIM_SPEED   = 0.05;
+
+function preload() {
+  bgImage = loadImage('mouth.jpg');
+}
+
+function setup() {
+  createCanvas(windowWidth, windowHeight);
+  maskLayer = createGraphics(width, height);
+  maskLayer.background(BG);
+  noCursor();
+  noLoop();
+  document.fonts.load('800 100px Oswald').then(() => {
+    buildLayout();
+    buildSpeakStencil();
+    stampCounts    = new Array(5).fill(0);
+    letterComplete = new Array(5).fill(false);
+    letterAnims    = [];
+    loop();
+  });
+}
+
+function buildLayout() {
+  const c       = maskLayer.drawingContext;
+  const letters = ['S','P','E','A','K'];
+  const size    = height * 3;
+  c.font        = `800 ${size}px Oswald, sans-serif`;
+  const widths  = letters.map(l => c.measureText(l).width);
+  const total   = widths.reduce((a, b) => a + b, 0);
+  const scaleX  = width / total;
+  const metrics = c.measureText('S');
+  const actualH = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
+  const scaleY  = height / actualH;
+  const baseline = metrics.actualBoundingBoxAscent;
+  let x = 0;
+  const positions = widths.map(w => { const p = x; x += w; return p; });
+  const screenBounds = positions.map((p, i) => ({
+    x0: p * scaleX,
+    x1: (p + widths[i]) * scaleX
+  }));
+  layout = { letters, widths, scaleX, scaleY, baseline, positions, size, screenBounds };
+}
+
+function buildSpeakStencil() {
+  speakStencil = createGraphics(width, height);
+  speakStencil.background(BG);
+  const { letters, positions, scaleX, scaleY, baseline, size } = layout;
+  const c = speakStencil.drawingContext;
+  c.save();
+  c.font = `800 ${size}px Oswald, sans-serif`;
+  c.textAlign    = 'left';
+  c.textBaseline = 'alphabetic';
+  c.globalCompositeOperation = 'destination-out';
+  c.fillStyle    = '#000';
+  c.scale(scaleX, scaleY);
+  letters.forEach((l, i) => c.fillText(l, positions[i], baseline));
+  c.restore();
+  c.globalCompositeOperation = 'source-over';
+}
+
+function fillLetter(i, alpha) {
+  const { letters, positions, scaleX, scaleY, baseline, size, screenBounds } = layout;
+  const { x0, x1 } = screenBounds[i];
+  const c = maskLayer.drawingContext;
+  c.save();
+  c.beginPath();
+  c.rect(x0, 0, x1 - x0, height);
+  c.clip();
+  c.font = `800 ${size}px Oswald, sans-serif`;
+  c.textAlign    = 'left';
+  c.textBaseline = 'alphabetic';
+  c.globalCompositeOperation = 'destination-out';
+  c.globalAlpha  = alpha;
+  c.fillStyle    = '#000';
+  c.scale(scaleX, scaleY);
+  c.fillText(letters[i], positions[i], baseline);
+  c.restore();
+  c.globalCompositeOperation = 'source-over';
+  c.globalAlpha = 1;
+}
+
+function getLetterIndex(x) {
+  const { screenBounds } = layout;
+  for (let i = 0; i < screenBounds.length; i++) {
+    if (x >= screenBounds[i].x0 && x < screenBounds[i].x1) return i;
+  }
+  return -1;
+}
+
+function draw() {
+  if (!speakStencil) return;
+
+  letterAnims.forEach(anim => {
+    anim.alpha = min(1, anim.alpha + ANIM_SPEED);
+    fillLetter(anim.index, anim.alpha);
+    if (anim.alpha >= 1) { letterComplete[anim.index] = true; anim.done = true; }
+  });
+  letterAnims = letterAnims.filter(a => !a.done);
+
+  // redirect after 4 seconds once all letters are complete
+  if (letterComplete.length > 0 && letterComplete.every(v => v)) {
+    if (solvedAt < 0) solvedAt = millis();
+    if (millis() - solvedAt >= 4000) window.location.href = 'index.html';
+  } else {
+    solvedAt = -1;
+  }
+
+  background(BG);
+  image(bgImage, 0, 0, width, height);
+  image(maskLayer, 0, 0);
+  image(speakStencil, 0, 0);
+
+  const c = drawingContext;
+  c.font = `700 ${MARK_SIZE}px Oswald, sans-serif`;
+  c.textAlign    = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle    = 'rgba(0,0,0,0.9)';
+  c.fillText('?', mouseX, mouseY);
+}
+
+function stampMark(x, y) {
+  const c = maskLayer.drawingContext;
+  c.save();
+  c.globalCompositeOperation = 'destination-out';
+  c.font = `700 ${MARK_SIZE}px Oswald, sans-serif`;
+  c.textAlign    = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle    = '#000';
+  c.fillText('?', x, y);
+  for (let i = 0; i < 3; i++) {
+    c.fillText('?', x + random(-18, 18), y + random(-18, 18));
+  }
+  c.restore();
+
+  const li = getLetterIndex(x);
+  if (li !== -1 && !letterComplete[li] && !letterAnims.some(a => a.index === li)) {
+    stampCounts[li]++;
+    if (stampCounts[li] >= STAMP_NEEDED) {
+      letterAnims.push({ index: li, alpha: 0 });
+    }
+  }
+}
+
+function mousePressed()  { lastX = mouseX; lastY = mouseY; stampMark(mouseX, mouseY); }
+function mouseDragged()  { if (dist(mouseX, mouseY, lastX, lastY) >= MIN_DIST) { stampMark(mouseX, mouseY); lastX = mouseX; lastY = mouseY; } }
+function touchStarted()  { mousePressed(); return false; }
+function touchMoved()    { mouseDragged(); return false; }
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
+  maskLayer = createGraphics(width, height);
+  maskLayer.background(BG);
+  buildLayout();
+  buildSpeakStencil();
+  stampCounts    = new Array(5).fill(0);
+  letterComplete = new Array(5).fill(false);
+  letterAnims    = [];
+  solvedAt       = -1;
+}
+</script>
+</body>
+</html>
